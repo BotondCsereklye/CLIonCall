@@ -1,0 +1,9 @@
+.DS_Store
+**/.dart_tool/
+**/build/
+**/coverage/
+mobile/.flutter-plugins-dependencies
+mobile/ios/Flutter/ephemeral/
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+*.log
