@@ -100,6 +100,8 @@ class DirectoryListing {
   final List<DirectoryEntry> entries;
 }
 
+enum ConnectionMode { automatic, tailscale, local }
+
 class ConnectionConfig {
   const ConnectionConfig({
     required this.endpoint,
@@ -108,6 +110,7 @@ class ConnectionConfig {
     required this.broadcastAddress,
     this.remoteEndpoint,
     this.machineName = 'MacBook',
+    this.connectionMode = ConnectionMode.automatic,
   });
 
   final String endpoint;
@@ -116,8 +119,12 @@ class ConnectionConfig {
   final String macAddress;
   final String broadcastAddress;
   final String machineName;
+  final ConnectionMode connectionMode;
 
-  ConnectionConfig withRemoteEndpoint(String? value) {
+  ConnectionConfig withRemoteEndpoint(
+    String? value, {
+    ConnectionMode? connectionMode,
+  }) {
     return ConnectionConfig(
       endpoint: endpoint,
       remoteEndpoint: value,
@@ -125,6 +132,19 @@ class ConnectionConfig {
       macAddress: macAddress,
       broadcastAddress: broadcastAddress,
       machineName: machineName,
+      connectionMode: connectionMode ?? this.connectionMode,
+    );
+  }
+
+  ConnectionConfig withConnectionMode(ConnectionMode value) {
+    return ConnectionConfig(
+      endpoint: endpoint,
+      remoteEndpoint: remoteEndpoint,
+      deviceSecretBase64: deviceSecretBase64,
+      macAddress: macAddress,
+      broadcastAddress: broadcastAddress,
+      machineName: machineName,
+      connectionMode: value,
     );
   }
 }

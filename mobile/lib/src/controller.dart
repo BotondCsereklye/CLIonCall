@@ -156,10 +156,14 @@ class OnCallController extends ChangeNotifier {
     }
     final endpoint = _normalizeRemoteEndpoint(address);
     await _perform(() async {
-      final updated = connection.withRemoteEndpoint(endpoint);
+      final updated = connection.withRemoteEndpoint(
+        endpoint,
+        connectionMode: ConnectionMode.automatic,
+      );
       await store.write(updated);
       _connection = updated;
-      _message = 'Fernzugriff über Tailscale ist eingerichtet.';
+      _message =
+          'Tailscale ist eingerichtet. Das lokale WLAN bleibt als Rückfall aktiv.';
     });
   }
 
@@ -167,10 +171,35 @@ class OnCallController extends ChangeNotifier {
     final connection = _connection;
     if (connection == null) return;
     await _perform(() async {
-      final updated = connection.withRemoteEndpoint(null);
+      final updated = connection.withRemoteEndpoint(
+        null,
+        connectionMode: ConnectionMode.local,
+      );
       await store.write(updated);
       _connection = updated;
       _message = 'Fernzugriff wurde deaktiviert.';
+    });
+  }
+
+  Future<void> setConnectionMode(ConnectionMode mode) async {
+    final connection = _connection;
+    if (connection == null) {
+      throw StateError('Nicht verbunden.');
+    }
+    if (mode == ConnectionMode.tailscale &&
+        (connection.remoteEndpoint == null ||
+            connection.remoteEndpoint!.isEmpty)) {
+      throw const FormatException('Richte zuerst eine Tailscale-Adresse ein.');
+    }
+    await _perform(() async {
+      final updated = connection.withConnectionMode(mode);
+      await store.write(updated);
+      _connection = updated;
+      _message = switch (mode) {
+        ConnectionMode.automatic => 'Automatische Verbindung ausgewählt.',
+        ConnectionMode.tailscale => 'Tailscale-Verbindung ausgewählt.',
+        ConnectionMode.local => 'Lokale Verbindung ausgewählt.',
+      };
     });
   }
 

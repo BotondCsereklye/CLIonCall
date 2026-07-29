@@ -106,10 +106,12 @@ Gerätenetz verwendet; es wird kein Port öffentlich ins Internet geöffnet.
 4. Die ausgegebene `https://…ts.net`-Adresse in der Handy-App über das
    Weltkugel-Symbol beim Mac eintragen.
 
-Die App probiert danach zuerst den privaten HTTPS-Weg und fällt automatisch auf
-die lokale WLAN-Adresse zurück. Für den Fernzugriff muss Tailscale auf dem Handy
-aktiv sein. Das Skript hält den aufgeklappten Mac am Netzteil netzwerkbereit,
-während das Display weiterhin schlafen darf; auf Akku wird der Ruhezustand nicht
+Unter **Verbindungsweg** kann danach zwischen **Auto**, **Tailscale** und
+**Lokal** gewählt werden. Auto probiert zuerst den privaten HTTPS-Weg und fällt
+auf die lokale Adresse zurück. Tailscale und Lokal verwenden strikt nur den
+jeweils ausgewählten Weg. Für den Fernzugriff muss Tailscale auf dem Handy aktiv
+sein. Das Skript hält den aufgeklappten Mac am Netzteil netzwerkbereit, während
+das Display weiterhin schlafen darf; auf Akku wird der Ruhezustand nicht
 verhindert.
 
 ## Handy-App starten
