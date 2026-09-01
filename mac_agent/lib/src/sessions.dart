@@ -15,7 +15,7 @@ class ChatSessionSummary {
   final String preview;
   final DateTime updatedAt;
 
-  /// One of `vscode`, `desktop`, `cli`, `unknown` — where the session was
+  /// One of `vscode`, `desktop`, `cli`, `unknown` - where the session was
   /// started from, so the phone can show the same hint the CLI's own
   /// `--resume` picker would.
   final String source;

@@ -39,7 +39,7 @@ Aus Sicherheitsgründen läuft der Chat mit eingeschränkten Rechten: Claude
 bekommt `--tools ""` (keine Werkzeuge, reines Gespräch) und Codex startet neue
 Sitzungen mit `--sandbox read-only` (keine Dateiänderungen). Wer vom Handy aus
 auch Dateien bearbeiten lassen möchte, kann die Flags in
-`mac_agent/lib/src/chat.dart` anpassen — das ist dann bewusst weniger
+`mac_agent/lib/src/chat.dart` anpassen - das ist dann bewusst weniger
 abgesichert, weil Codex/Claude ohne Rückfrage auf dem Mac agieren.
 
 ## Claude-Kontingent messbar machen
