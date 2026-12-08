@@ -863,6 +863,19 @@ en0: flags=8863<UP,BROADCAST,RUNNING>
     },
   );
 
+  test('writes multiline UTF-8 chat text to the child process', () async {
+    const message = '- für morgen\n- für übermorgen';
+    final result = await const SystemChatProcessRunner().run(
+      '/bin/cat',
+      [],
+      input: message,
+      workingDirectory: Directory.systemTemp.path,
+      timeout: const Duration(seconds: 5),
+    );
+    expect(result.exitCode, 0);
+    expect(result.stdout, message);
+  });
+
   group('CliChatExecutor', () {
     test('parses a Claude JSON reply and carries the session id', () async {
       final runner = FakeChatProcessRunner(
@@ -879,13 +892,22 @@ en0: flags=8863<UP,BROADCAST,RUNNING>
         processRunner: runner,
       );
 
-      final reply = await executor.send(tool: ChatTool.claude, message: 'Hi');
+      final reply = await executor.send(
+        tool: ChatTool.claude,
+        message: '--version',
+      );
 
       expect(reply.text, 'Hallo zurück!');
       expect(reply.sessionId, 'claude-session-1');
       expect(runner.lastExecutable, '/opt/homebrew/bin/claude');
-      expect(runner.lastArguments, contains('Hi'));
-      expect(runner.lastArguments, isNot(contains('--resume')));
+      expect(runner.lastArguments, [
+        '-p',
+        '--output-format',
+        'json',
+        '--tools',
+        '',
+      ]);
+      expect(runner.lastInput, '--version');
     });
 
     test('resumes an existing Claude session', () async {
@@ -908,10 +930,14 @@ en0: flags=8863<UP,BROADCAST,RUNNING>
         sessionId: 'claude-session-1',
       );
 
-      expect(
-        runner.lastArguments,
-        containsAllInOrder(['--resume', 'claude-session-1']),
-      );
+      expect(runner.lastArguments, [
+        '-p',
+        '--output-format',
+        'json',
+        '--tools',
+        '',
+        '--resume=claude-session-1',
+      ]);
     });
 
     test('parses the last Codex agent message from the JSONL stream', () async {
@@ -935,11 +961,20 @@ en0: flags=8863<UP,BROADCAST,RUNNING>
         processRunner: runner,
       );
 
-      final reply = await executor.send(tool: ChatTool.codex, message: 'Hi');
+      final reply = await executor.send(tool: ChatTool.codex, message: '-');
 
       expect(reply.text, 'OK');
       expect(reply.sessionId, 'codex-thread-1');
-      expect(runner.lastArguments, contains('--sandbox'));
+      expect(runner.lastArguments, [
+        'exec',
+        '--json',
+        '--skip-git-repo-check',
+        '--sandbox',
+        'read-only',
+        '--',
+        '-',
+      ]);
+      expect(runner.lastInput, '-');
     });
 
     test('resumes an existing Codex thread without --sandbox', () async {
@@ -964,11 +999,16 @@ en0: flags=8863<UP,BROADCAST,RUNNING>
         sessionId: 'codex-thread-1',
       );
 
-      expect(
-        runner.lastArguments,
-        containsAllInOrder(['resume', 'codex-thread-1']),
-      );
-      expect(runner.lastArguments, isNot(contains('--sandbox')));
+      expect(runner.lastArguments, [
+        'exec',
+        'resume',
+        '--json',
+        '--skip-git-repo-check',
+        '--',
+        'codex-thread-1',
+        '-',
+      ]);
+      expect(runner.lastInput, 'Und jetzt?');
     });
 
     test('throws with the CLI stderr when the process fails', () async {
@@ -1277,6 +1317,7 @@ class FakeChatProcessRunner implements ChatProcessRunner {
   final int exitCode;
   final bool timedOut;
   String? lastExecutable;
+  String? lastInput;
   List<String>? lastArguments;
 
   @override
@@ -1285,7 +1326,9 @@ class FakeChatProcessRunner implements ChatProcessRunner {
     List<String> arguments, {
     required String workingDirectory,
     required Duration timeout,
+    required String input,
   }) async {
+    lastInput = input;
     lastExecutable = executable;
     lastArguments = arguments;
     return ChatProcessResult(

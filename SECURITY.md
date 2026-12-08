@@ -1,8 +1,8 @@
 # Sicherheit
 
 Codex On Call ist für ein vertrauenswürdiges lokales WLAN gedacht. Der
-Mac-Helfer bindet sich an das LAN, nimmt aber keine frei formulierten Befehle
-an. Er erlaubt ausschliesslich `wake`, `codex`, `claude` und `all`.
+Mac-Helfer bindet sich an das LAN. Der Aktions-Endpunkt erlaubt ausschliesslich
+`wake`, `codex`, `claude` und `all`.
 
 - Der sechsstellige Pairing-Code läuft nach zehn Minuten ab und ist einmalig.
 - Der langfristige Geräteschlüssel wird mit einem flüchtigen X25519-Schlüssel
@@ -20,6 +20,14 @@ Die lokale Verbindung verwendet bewusst HTTP, weil mobile Betriebssysteme ein
 selbst signiertes Zertifikat nicht ohne zusätzliche Vertrauensinstallation
 akzeptieren. Der Geräteschlüssel wird nach dem Pairing nie übertragen; dennoch
 sollte die App nicht in öffentlichen oder fremden WLANs benutzt werden.
+
+## Chat
+
+Gekoppelte Geräte können signierte Nachrichten an `POST /v1/chat/claude` und
+`POST /v1/chat/codex` senden. Für beide Endpunkte zusammen gilt ein Limit von
+sechs Anfragen pro Minute. Der Helfer übergibt den Nachrichtentext über die
+Standardeingabe an die CLI. Claude erhält `--tools ""`. Neue Codex-Sitzungen
+starten mit `--sandbox read-only`.
 
 ## Fernzugriff
 

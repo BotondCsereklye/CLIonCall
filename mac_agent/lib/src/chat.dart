@@ -62,6 +62,7 @@ abstract interface class ChatProcessRunner {
     String executable,
     List<String> arguments, {
     required String workingDirectory,
+    required String input,
     required Duration timeout,
   });
 }
@@ -74,6 +75,7 @@ class SystemChatProcessRunner implements ChatProcessRunner {
     String executable,
     List<String> arguments, {
     required String workingDirectory,
+    required String input,
     required Duration timeout,
   }) async {
     final process = await Process.start(
@@ -81,7 +83,13 @@ class SystemChatProcessRunner implements ChatProcessRunner {
       arguments,
       workingDirectory: workingDirectory,
     );
-    unawaited(process.stdin.close());
+    process.stdin.add(utf8.encode(input));
+    final inputClosed = process.stdin.close().onError<IOException>((
+      error,
+      stack,
+    ) {
+      // A CLI can exit before reading stdin. Its exit code and stderr follow.
+    });
     final stdoutFuture = process.stdout.transform(utf8.decoder).join();
     final stderrFuture = process.stderr.transform(utf8.decoder).join();
     var timedOut = false;
@@ -93,6 +101,7 @@ class SystemChatProcessRunner implements ChatProcessRunner {
         return -1;
       },
     );
+    await inputClosed;
     return ChatProcessResult(
       exitCode: exitCode,
       stdout: await stdoutFuture,
@@ -138,14 +147,14 @@ class CliChatExecutor implements ChatExecutor {
       claudePath,
       [
         '-p',
-        message,
         '--output-format',
         'json',
         '--tools',
         '',
-        if (sessionId != null) ...['--resume', sessionId],
+        if (sessionId != null) '--resume=$sessionId',
       ],
       workingDirectory: await workspaceStore.read(),
+      input: message,
       timeout: timeout,
     );
     if (result.timedOut) {
@@ -174,13 +183,16 @@ class CliChatExecutor implements ChatExecutor {
       codexPath,
       [
         'exec',
-        if (sessionId != null) ...['resume', sessionId],
+        if (sessionId != null) 'resume',
         '--json',
         '--skip-git-repo-check',
         if (sessionId == null) ...['--sandbox', 'read-only'],
-        message,
+        '--',
+        ?sessionId,
+        '-',
       ],
       workingDirectory: await workspaceStore.read(),
+      input: message,
       timeout: timeout,
     );
     if (result.timedOut) {
