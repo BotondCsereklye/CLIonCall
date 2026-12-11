@@ -61,6 +61,9 @@ class SecureConnectionStore implements ConnectionStore {
   static const _broadcastKey = 'connection.broadcast';
   static const _nameKey = 'connection.name';
   static const _remoteEndpointKey = 'connection.remoteEndpoint';
+  static const _modeKey = 'connection.mode';
+  static const _automaticFallbackMigrationKey =
+      'connection.automaticFallbackV1';
   final FlutterSecureStorage _storage;
 
   @override
@@ -72,6 +75,8 @@ class SecureConnectionStore implements ConnectionStore {
       _broadcastKey,
       _nameKey,
       _remoteEndpointKey,
+      _modeKey,
+      _automaticFallbackMigrationKey,
     ]) {
       await _storage.delete(key: key);
     }
@@ -86,9 +91,27 @@ class SecureConnectionStore implements ConnectionStore {
       _storage.read(key: _broadcastKey),
       _storage.read(key: _nameKey),
       _storage.read(key: _remoteEndpointKey),
+      _storage.read(key: _modeKey),
+      _storage.read(key: _automaticFallbackMigrationKey),
     ]);
     if (values.take(4).any((value) => value == null || value.isEmpty)) {
       return null;
+    }
+    var connectionMode = ConnectionMode.values.firstWhere(
+      (mode) => mode.name == values[6],
+      orElse: () => ConnectionMode.automatic,
+    );
+    final needsAutomaticFallbackMigration =
+        values[7] != '1' &&
+        connectionMode == ConnectionMode.tailscale &&
+        values[5] != null &&
+        values[5]!.isNotEmpty;
+    if (needsAutomaticFallbackMigration) {
+      connectionMode = ConnectionMode.automatic;
+      await Future.wait([
+        _storage.write(key: _modeKey, value: connectionMode.name),
+        _storage.write(key: _automaticFallbackMigrationKey, value: '1'),
+      ]);
     }
     return ConnectionConfig(
       endpoint: values[0]!,
@@ -97,6 +120,7 @@ class SecureConnectionStore implements ConnectionStore {
       broadcastAddress: values[3]!,
       machineName: values[4] ?? 'MacBook',
       remoteEndpoint: values[5],
+      connectionMode: connectionMode,
     );
   }
 
@@ -107,6 +131,8 @@ class SecureConnectionStore implements ConnectionStore {
     await _storage.write(key: _macKey, value: config.macAddress);
     await _storage.write(key: _broadcastKey, value: config.broadcastAddress);
     await _storage.write(key: _nameKey, value: config.machineName);
+    await _storage.write(key: _modeKey, value: config.connectionMode.name);
+    await _storage.write(key: _automaticFallbackMigrationKey, value: '1');
     if (config.remoteEndpoint == null) {
       await _storage.delete(key: _remoteEndpointKey);
     } else {
@@ -501,10 +527,19 @@ class HttpRemoteGateway implements RemoteGateway {
 
   static Iterable<String> _endpoints(ConnectionConfig config) sync* {
     final remote = config.remoteEndpoint;
-    if (remote != null && remote.isNotEmpty && remote != config.endpoint) {
-      yield remote;
+    switch (config.connectionMode) {
+      case ConnectionMode.automatic:
+        if (remote != null && remote.isNotEmpty && remote != config.endpoint) {
+          yield remote;
+        }
+        yield config.endpoint;
+      case ConnectionMode.tailscale:
+        if (remote != null && remote.isNotEmpty) {
+          yield remote;
+        }
+      case ConnectionMode.local:
+        yield config.endpoint;
     }
-    yield config.endpoint;
   }
 
   static Map<String, dynamic> _decodeResponse(http.Response response) {

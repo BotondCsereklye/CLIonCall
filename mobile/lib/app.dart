@@ -289,6 +289,74 @@ class HomeScreen extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 12),
+            Container(
+              key: const Key('connection-mode-selector'),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xff151a17),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Verbindungsweg',
+                    style: TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: SegmentedButton<ConnectionMode>(
+                      showSelectedIcon: false,
+                      segments: const [
+                        ButtonSegment(
+                          value: ConnectionMode.automatic,
+                          label: Text('Auto'),
+                        ),
+                        ButtonSegment(
+                          value: ConnectionMode.tailscale,
+                          label: Text(
+                            'Tailscale',
+                            key: Key('connection-mode-tailscale'),
+                          ),
+                        ),
+                        ButtonSegment(
+                          value: ConnectionMode.local,
+                          label: Text(
+                            'Lokal',
+                            key: Key('connection-mode-local'),
+                          ),
+                        ),
+                      ],
+                      selected: {connection.connectionMode},
+                      onSelectionChanged: controller.isBusy
+                          ? null
+                          : (selection) async {
+                              try {
+                                await controller.setConnectionMode(
+                                  selection.single,
+                                );
+                              } catch (_) {}
+                            },
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    switch (connection.connectionMode) {
+                      ConnectionMode.automatic =>
+                        'Tailscale zuerst, lokales WLAN als Rückfall.',
+                      ConnectionMode.tailscale =>
+                        'Nur die sichere Tailscale-Adresse verwenden.',
+                      ConnectionMode.local =>
+                        'Nur die gespeicherte lokale Adresse verwenden.',
+                    },
+                    style: const TextStyle(color: Colors.white54, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 12),
             InkWell(
               key: const Key('workspace-button'),
               borderRadius: BorderRadius.circular(16),

@@ -133,6 +133,32 @@ void main() {
 
     expect(find.text('Überall erreichbar'), findsOneWidget);
     expect(find.byKey(const Key('remote-access-button')), findsOneWidget);
+    expect(find.byKey(const Key('connection-mode-selector')), findsOneWidget);
+  });
+
+  testWidgets('lets the user select local transport', (tester) async {
+    _useTallViewport(tester);
+    final store = MemoryConnectionStore(
+      const ConnectionConfig(
+        endpoint: 'http://192.168.1.210:41234',
+        remoteEndpoint: 'https://test-mac.example.ts.net',
+        connectionMode: ConnectionMode.tailscale,
+        deviceSecretBase64: 'c2VjcmV0',
+        macAddress: 'aa:bb:cc:dd:ee:ff',
+        broadcastAddress: '192.168.1.255',
+      ),
+    );
+    final controller = OnCallController(
+      store: store,
+      gateway: FakeRemoteGateway(),
+    );
+
+    await tester.pumpWidget(CodexOnCallApp(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('connection-mode-local')));
+    await tester.pumpAndSettle();
+
+    expect(store.value?.connectionMode, ConnectionMode.local);
   });
 
   testWidgets('configures remote access from the Mac card', (tester) async {

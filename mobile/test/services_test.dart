@@ -17,6 +17,7 @@ void main() {
     const config = ConnectionConfig(
       endpoint: 'http://192.168.1.210:41234',
       remoteEndpoint: 'https://test-mac.example.ts.net',
+      connectionMode: ConnectionMode.tailscale,
       deviceSecretBase64: 'c2VjcmV0',
       macAddress: 'aa:bb:cc:dd:ee:ff',
       broadcastAddress: '192.168.1.255',
@@ -28,10 +29,34 @@ void main() {
     final restored = await store.read();
     expect(restored?.endpoint, config.endpoint);
     expect(restored?.remoteEndpoint, config.remoteEndpoint);
+    expect(restored?.connectionMode, ConnectionMode.tailscale);
     expect(restored?.machineName, config.machineName);
     await store.clear();
     expect(await store.read(), isNull);
   });
+
+  test(
+    'migrates the affected Tailscale-only setup to automatic fallback once',
+    () async {
+      FlutterSecureStorage.setMockInitialValues({
+        'connection.endpoint': 'http://192.168.1.210:41234',
+        'connection.secret': 'c2VjcmV0',
+        'connection.mac': 'aa:bb:cc:dd:ee:ff',
+        'connection.broadcast': '192.168.1.255',
+        'connection.name': 'Test Mac',
+        'connection.remoteEndpoint': 'https://test-mac.example.ts.net',
+        'connection.mode': 'tailscale',
+      });
+      final store = SecureConnectionStore();
+
+      final migrated = await store.read();
+
+      expect(migrated?.connectionMode, ConnectionMode.automatic);
+
+      await store.write(migrated!.withConnectionMode(ConnectionMode.tailscale));
+      expect((await store.read())?.connectionMode, ConnectionMode.tailscale);
+    },
+  );
 
   test('HTTP gateway decrypts the pairing secret', () async {
     final secret = List<int>.filled(32, 17);
@@ -134,6 +159,52 @@ void main() {
       expect(requestedHosts, ['test-mac.example.ts.net', '192.168.1.210']);
     },
   );
+
+  test('Tailscale mode never falls back to the local endpoint', () async {
+    final requestedHosts = <String>[];
+    final secret = List<int>.generate(32, (index) => index);
+    final gateway = HttpRemoteGateway(
+      client: MockClient((request) async {
+        requestedHosts.add(request.url.host);
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    final config = ConnectionConfig(
+      endpoint: 'http://192.168.1.210:41234',
+      remoteEndpoint: 'https://test-mac.example.ts.net',
+      connectionMode: ConnectionMode.tailscale,
+      deviceSecretBase64: base64Encode(secret),
+      macAddress: 'aa:bb:cc:dd:ee:ff',
+      broadcastAddress: '192.168.1.255',
+    );
+
+    await gateway.runAction(config, RemoteAction.codex);
+
+    expect(requestedHosts, ['test-mac.example.ts.net']);
+  });
+
+  test('local mode ignores the saved Tailscale endpoint', () async {
+    final requestedHosts = <String>[];
+    final secret = List<int>.generate(32, (index) => index);
+    final gateway = HttpRemoteGateway(
+      client: MockClient((request) async {
+        requestedHosts.add(request.url.host);
+        return http.Response('{"ok":true}', 200);
+      }),
+    );
+    final config = ConnectionConfig(
+      endpoint: 'http://192.168.1.210:41234',
+      remoteEndpoint: 'https://test-mac.example.ts.net',
+      connectionMode: ConnectionMode.local,
+      deviceSecretBase64: base64Encode(secret),
+      macAddress: 'aa:bb:cc:dd:ee:ff',
+      broadcastAddress: '192.168.1.255',
+    );
+
+    await gateway.runAction(config, RemoteAction.codex);
+
+    expect(requestedHosts, ['192.168.1.210']);
+  });
 
   test('HTTP gateway surfaces the Mac error message', () async {
     final gateway = HttpRemoteGateway(

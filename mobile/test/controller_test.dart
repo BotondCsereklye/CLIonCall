@@ -32,7 +32,7 @@ void main() {
     );
   });
 
-  test('adds and persists a secure remote endpoint', () async {
+  test('adds remote access with automatic local Wi-Fi fallback', () async {
     final store = MemoryConnectionStore(
       const ConnectionConfig(
         endpoint: 'http://192.168.1.210:41234',
@@ -54,7 +54,54 @@ void main() {
       'https://test-mac.example.ts.net',
     );
     expect(store.value?.remoteEndpoint, 'https://test-mac.example.ts.net');
+    expect(store.value?.connectionMode, ConnectionMode.automatic);
   });
+
+  test('persists an explicit local or Tailscale connection mode', () async {
+    final store = MemoryConnectionStore(
+      const ConnectionConfig(
+        endpoint: 'http://192.168.1.210:41234',
+        remoteEndpoint: 'https://test-mac.example.ts.net',
+        deviceSecretBase64: 'c2VjcmV0',
+        macAddress: 'aa:bb:cc:dd:ee:ff',
+        broadcastAddress: '192.168.1.255',
+      ),
+    );
+    final controller = OnCallController(
+      store: store,
+      gateway: FakeRemoteGateway(),
+    );
+    await controller.initialize();
+
+    await controller.setConnectionMode(ConnectionMode.local);
+    expect(store.value?.connectionMode, ConnectionMode.local);
+
+    await controller.setConnectionMode(ConnectionMode.tailscale);
+    expect(store.value?.connectionMode, ConnectionMode.tailscale);
+  });
+
+  test(
+    'rejects Tailscale mode until a Tailscale address is configured',
+    () async {
+      final controller = OnCallController(
+        store: MemoryConnectionStore(
+          const ConnectionConfig(
+            endpoint: 'http://192.168.1.210:41234',
+            deviceSecretBase64: 'c2VjcmV0',
+            macAddress: 'aa:bb:cc:dd:ee:ff',
+            broadcastAddress: '192.168.1.255',
+          ),
+        ),
+        gateway: FakeRemoteGateway(),
+      );
+      await controller.initialize();
+
+      await expectLater(
+        controller.setConnectionMode(ConnectionMode.tailscale),
+        throwsA(isA<FormatException>()),
+      );
+    },
+  );
 
   test('rejects an insecure remote endpoint', () async {
     final store = MemoryConnectionStore(
